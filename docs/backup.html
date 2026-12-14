@@ -258,20 +258,28 @@
     btn.disabled = false;
   };
 
+  // Phones: the share sheet (Save to Files, Mail). Computers: a normal download.
+  // If sharing fails for any reason, fall back to a download, never to showing the file in a tab.
+  function isPhone() { return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); }
+  function canShareFile(file) { try { return isPhone() && !!navigator.canShare && navigator.canShare({ files: [file] }); } catch (e) { return false; } }
+  function download(file, url) {
+    var a = document.createElement("a"); a.href = url; a.download = file.name; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
   async function offerFile(file) {
     var save = $("backupSave");
     var url = URL.createObjectURL(file);
     save.href = url; save.download = file.name; save.classList.remove("hide");
     save.onclick = async function (ev) {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        ev.preventDefault();
-        try { await navigator.share({ files: [file], title: file.name }); } catch (e) { if (e && e.name !== "AbortError") { location.href = url; } }
-      }
+      if (!canShareFile(file)) return;            // computer: the link downloads the file
+      ev.preventDefault();
+      try { await navigator.share({ files: [file], title: file.name }); }
+      catch (e) { if (!e || e.name !== "AbortError") download(file, url); }
     };
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    if (canShareFile(file)) {
       try { await navigator.share({ files: [file], title: file.name }); } catch (e) { /* needs a tap; the button stays */ }
     } else {
-      save.click();
+      download(file, url);
     }
   }
 
